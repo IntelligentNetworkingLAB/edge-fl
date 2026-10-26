@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 지표 성능시험 · 추론 결과 평가</title>
+<style>
+:root{
+  --bg:#eef1f6;--panel:#fff;--surface:#f7f9fc;--line:#dde3ec;--line2:#c8d1de;
+  --ink:#16202e;--ink2:#55637a;--ink3:#8b98ab;--head:#0d2c54;--brand:#0d2c54;
+  --blue:#1f5fa8;--blue-lt:#eaf1fa;--green:#15754f;--green-lt:#e7f3ed;
+  --amber:#96690f;--amber-lt:#fbf2e0;--red:#ad3a30;--red-lt:#faedec;--violet:#6b5bb0;
+  --mono:Consolas,"D2Coding",Menlo,monospace;
+}
+[data-theme="dark"]{
+  --bg:#12161d;--panel:#1b212b;--surface:#202733;--line:#2b3442;--line2:#3a4556;
+  --ink:#e6ebf2;--ink2:#a9b5c6;--ink3:#7a8699;--head:#cfe0f5;--brand:#2a4f80;
+  --blue:#6ba3e8;--blue-lt:#1c2c42;--green:#5bbd8f;--green-lt:#163027;
+  --amber:#d9a63f;--amber-lt:#352b15;--red:#e57d71;--red-lt:#35201f;--violet:#a79ddc;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Segoe UI","Malgun Gothic",sans-serif}
+button{font:inherit;cursor:pointer}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:12px 22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{margin:0;font-size:19px;color:var(--head);letter-spacing:-.3px}
+header p{margin:1px 0 0;font-size:12px;color:var(--ink3)}
+.badge{font-size:12px;padding:3px 10px;border:1px solid var(--amber);color:var(--amber);background:var(--amber-lt);white-space:nowrap}
+.btn{padding:8px 16px;border:1px solid var(--line2);background:var(--panel);color:var(--ink)}
+.btn:hover{background:var(--surface)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:600}
+.btn.primary:hover{filter:brightness(1.15)}
+.btn.danger{border-color:var(--red);color:var(--red)}
+.btn:disabled{opacity:.4;cursor:default}
+nav.tabs{display:flex;gap:2px;padding:10px 22px 0}
+nav.tabs button{padding:9px 20px;border:1px solid transparent;border-bottom:none;background:none;color:var(--ink2);font-size:15px}
+nav.tabs button.on{background:var(--panel);border-color:var(--line2);color:var(--head);font-weight:700}
+main{padding:0 22px 40px}
+.pane{display:none;background:var(--panel);border:1px solid var(--line2);padding:16px;margin-top:-1px}
+.pane.on{display:block}
+.layout{display:grid;grid-template-columns:330px minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line)}
+.card>h2{margin:0;padding:9px 14px;font-size:14px;color:var(--head);background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+.card>h2 small{font-weight:400;color:var(--ink3);font-size:12px}
+.card .body{padding:12px 14px}
+.sec{padding:10px 14px;border-bottom:1px solid var(--line)}
+.sec:last-child{border-bottom:none}
+.sec label.chk{display:flex;gap:8px;align-items:center;font-weight:700;color:var(--head)}
+.sec .sub{font-size:12px;color:var(--ink3);margin:2px 0 8px 24px}
+.ctrl{margin:6px 0 0 24px}
+.ctrl .top{display:flex;justify-content:space-between;font-size:13px}
+.ctrl .top b{font-family:var(--mono);color:var(--head)}
+.ctrl.chg .top b{color:var(--amber)}
+.ctrl input[type=range]{width:100%}
+.ctrl .hint{font-size:12px;color:var(--ink3)}
+.btns{display:flex;gap:8px;padding:12px 14px}
+.status{padding:10px 14px;border-left:4px solid var(--blue);background:var(--blue-lt);margin-bottom:14px;min-height:44px}
+.status.err{border-color:var(--red);background:var(--red-lt)}
+.status.done{border-color:var(--green);background:var(--green-lt)}
+.bar{height:6px;background:var(--line);margin-top:6px}.bar i{display:block;height:100%;background:var(--blue);transition:width .25s}
+.res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+@media(max-width:1200px){.res{grid-template-columns:minmax(0,1fr)}}
+.big{font-size:34px;font-family:var(--mono);font-weight:700;color:var(--head);line-height:1.1}
+.big small{font-size:13px;color:var(--ink3);font-weight:400;margin-left:6px}
+.ok{color:var(--green);font-weight:700}.no{color:var(--red);font-weight:700}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin:4px 0}
+.legend span:before{content:"";display:inline-block;width:18px;border-top:3px solid var(--c);margin-right:6px;vertical-align:3px}
+.legend span.box:before{width:11px;height:11px;border:none;background:var(--c);vertical-align:-1px}
+table{border-collapse:collapse;width:100%}
+th,td{padding:6px 10px;text-align:left;border-bottom:1px solid var(--line);font-size:14px;vertical-align:top}
+th{background:var(--surface);color:var(--ink3);font-size:12px;white-space:nowrap}
+td.n,th.n{text-align:right;font-family:var(--mono);white-space:nowrap}
+.tw{overflow-x:auto}
+.hint2{font-size:13px;color:var(--ink2);margin:6px 0}
+.note{border-left:3px solid var(--amber);background:var(--amber-lt);padding:9px 13px;font-size:14px;color:var(--ink2);margin:10px 0}
+.note.blue{border-color:var(--blue);background:var(--blue-lt)}
+.note.red{border-color:var(--red);background:var(--red-lt)}
+.formula{font-family:var(--mono);font-size:14px;background:var(--surface);border-left:3px solid var(--blue);padding:8px 12px;margin:6px 0}
+h3{margin:18px 0 6px;font-size:15px;color:var(--head)}h3:first-child{margin-top:0}
+.cols2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:1100px){.cols2{grid-template-columns:minmax(0,1fr)}}
+.chips{display:flex;gap:6px;margin:0 0 12px}
+.chip{padding:5px 14px;border:1px solid var(--line2);background:var(--panel);color:var(--ink2)}
+.chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.mb{display:inline-block;height:10px;vertical-align:middle}
+.evgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:1200px){.evgrid{grid-template-columns:minmax(0,1fr)}}
+textarea.in{width:100%;height:150px;font:13px/1.45 var(--mono);padding:8px;border:1px solid var(--line2);background:var(--surface);color:var(--ink);resize:vertical}
+.bar2{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center}
+.bar2 select{font:inherit;padding:6px;border:1px solid var(--line2);background:var(--panel);color:var(--ink);max-width:260px}
+details.fmt{margin:6px 0;font-size:13px;color:var(--ink2)}details.fmt summary{cursor:pointer;color:var(--blue)}
+details.fmt code{display:block;background:var(--surface);padding:5px 8px;margin:3px 0;white-space:pre;overflow-x:auto;cursor:pointer}
+.verdict{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+.vtag{padding:3px 12px;font-weight:700;border:1px solid}
+.vtag.ok{color:var(--green);border-color:var(--green);background:var(--green-lt)}
+.vtag.no{color:var(--red);border-color:var(--red);background:var(--red-lt)}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;padding:9px 18px;display:none;z-index:9}
+.empty{padding:34px 16px;text-align:center;color:var(--ink3)}
+svg text{font-family:inherit}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>AI 지표 성능시험 · 추론 결과 평가</h1>
+    <p>개발이 끝난 모델의 추론 결과를 넣으면 Median F1, Median Inverted MSE 를 계산하고 판정한다</p></div>
+  <span class="badge" title="데이터는 생성기로 만든 합성 데이터다. 난이도를 정하는 값은 우리가 골랐다">합성 데이터</span>
+  <button class="btn" id="theme" style="margin-left:auto">◐</button>
+</header>
+<nav class="tabs" id="tabs">
+  <button data-t="eval" class="on">추론 결과 입력 → 평가</button>
+  <button data-t="explain">알고리즘 설명</button>
+  <button data-t="data">예시 데이터</button>
+  <button data-t="run">예시 모델 직접 학습 (참고)</button>
+</nav>
+<main>
+<section class="pane on" id="p-eval">
+  <div class="status" id="evsum">개발이 끝난 모델이 낸 추론 결과를 아래 칸에 넣으면 노드별 지표를 구해서 중앙값·사분위범위를 내고 목표와 비교한다.</div>
+  <div class="evgrid">
+    <div class="card" id="ev-f1"></div>
+    <div class="card" id="ev-invmse"></div>
+  </div>
+  <div class="note blue" style="margin-top:14px">이 화면은 <b>모델을 돌리지 않는다.</b> 넣은 결과에 산식만 적용한다. 예시는 이 저장소의 연합학습 모델이 낸 추론 결과다. 노드 열을 넣으면 노드별로 계산해서 Median (IQR) 을 구하고, 없으면 노드 1개로 본다.</div>
+</section>
+<section class="pane" id="p-run">
+  <div class="layout">
+    <aside class="card">
+      <h2>설정 <small>바꾸고 실행하면 그 값으로 다시 학습한다</small></h2>
+      <div class="sec">
+        <label class="chk"><input type="checkbox" id="t-f1" checked> Median F1 Score</label>
+        <div class="sub">엣지 처리 가능 여부 분류 (추론 오프로딩)</div>
+        <div class="ctrl" id="c-f1-noise"><div class="top"><span>라벨 잡음</span><b></b></div><input type="range"><div class="hint">라벨이 틀리게 붙은 비율. 높을수록 F1 상한이 내려간다</div></div>
+        <div class="ctrl" id="c-f1-rounds"><div class="top"><span>학습 라운드</span><b></b></div><input type="range"><div class="hint">연합학습 라운드 수</div></div>
+      </div>
+      <div class="sec">
+        <label class="chk"><input type="checkbox" id="t-invmse" checked> Median Inverted MSE</label>
+        <div class="sub">다음 심볼 채널 예측 (채널추정)</div>
+        <div class="ctrl" id="c-inv-snr"><div class="top"><span>채널 SNR</span><b></b></div><input type="range"><div class="hint">낮을수록 잡음이 예측 상한을 깎는다</div></div>
+        <div class="ctrl" id="c-inv-rounds"><div class="top"><span>학습 라운드</span><b></b></div><input type="range"><div class="hint">연합학습 라운드 수</div></div>
+      </div>
+      <div class="sec">
+        <label class="chk"><input type="checkbox" id="base" checked> 비교군도 같이 돌리기</label>
+        <div class="sub">로컬 단독 / 중앙집중 / 학습 없는 규칙. 시간이 더 걸리지만 연합학습이 도움이 되는지 보인다</div>
+      </div>
+      <div class="btns"><button class="btn primary" id="go">▶ 실행</button><button class="btn danger" id="stop" disabled>중지</button><button class="btn" id="defaults">기본 설정</button></div>
+    </aside>
+    <section>
+      <div class="status" id="status">설정을 고르고 실행을 누르면 학습이 시작된다. 아래는 이전에 저장된 결과다.</div>
+      <div class="res" id="curves"></div>
+      <div id="results"></div>
+    </section>
+  </div>
+</section>
+<section class="pane" id="p-explain"><div class="empty">불러오는 중…</div></section>
+<section class="pane" id="p-data"><div class="empty">불러오는 중…</div></section>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+const f = (v, d = 3) => v == null ? '—' : Number(v).toFixed(d);
+const NAMES = {f1: 'Median F1 Score', invmse: 'Median Inverted MSE'};
+const METHODS = [['federated', '연합학습', 'var(--blue)'], ['central', '중앙집중 (상한선)', 'var(--violet)'], ['local', '로컬 단독 (연합 없음)', 'var(--amber)'], ['rule', null, 'var(--ink3)']];
+const RULE = {f1: '고정 규칙 (학습 없음)', invmse: 'LS 추정 + 선형 보간 (학습 없음)'};
+let S = null, defaults = null, limits = null, params = null, tab = 'eval', expl = null, dsTask = 'f1', dsCache = {};
+
+try { const t = localStorage.getItem('ai-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+$('#theme').onclick = () => { const d = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = d; try { localStorage.setItem('ai-theme', d); } catch (e) {} render(); };
+function toast(m) { const t = $('#toast'); t.textContent = m; t.style.display = 'block'; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = 'none', 3500); }
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const d = await r.json(); if (d.ok === false) throw new Error(d.error); return d;
+}
+
+/* ---------- 설정 패널 ---------- */
+const CTRL = [
+  ['c-f1-noise', 'f1', 'label_noise', v => (100 * v).toFixed(0) + '%', 0.01],
+  ['c-f1-rounds', 'f1', 'rounds', v => v + '라운드', 1],
+  ['c-inv-snr', 'invmse', 'snr_db', v => v.toFixed(0) + ' dB', 1],
+  ['c-inv-rounds', 'invmse', 'rounds', v => v + '라운드', 1]];
+function bindCtrls() {
+  CTRL.forEach(([id, task, key, fmt, step]) => {
+    const el = $('#' + id), r = el.querySelector('input'), b = el.querySelector('b');
+    const [lo, hi] = limits[task][key];
+    r.min = lo; r.max = hi; r.step = step; r.value = params[task][key];
+    const upd = () => { params[task][key] = +r.value; b.textContent = fmt(+r.value); el.classList.toggle('chg', Math.abs(+r.value - defaults[task][key]) > 1e-9); };
+    r.oninput = upd; upd();
+  });
+}
+$('#defaults').onclick = () => { params = JSON.parse(JSON.stringify(defaults)); bindCtrls(); };
+$('#go').onclick = async () => {
+  const sel = ['f1', 'invmse'].filter(t => $('#t-' + t).checked);
+  try { await api('/api/run', {tasks: sel, baselines: $('#base').checked, f1: params.f1, invmse: params.invmse}); await poll(); }
+  catch (e) { toast(e.message); }
+};
+$('#stop').onclick = async () => { try { await api('/api/stop', {}); await poll(); } catch (e) { toast(e.message); } };
+$('#tabs').onclick = e => {
+  const t = e.target.dataset && e.target.dataset.t; if (!t) return;
+  tab = t; document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'p-' + t));
+  if (t === 'explain') loadExplain(); if (t === 'data') loadData(); render();
+};
+
+/* ---------- 차트 ---------- */
+function axes(W, H, L, R, T, B, xmin, xmax, ymin, ymax, o = {}) {
+  const xs = v => L + (xmax <= xmin ? 0 : (v - xmin) / (xmax - xmin)) * (W - L - R);
+  const ys = v => T + (1 - (Math.min(Math.max(v, ymin), ymax) - ymin) / (ymax - ymin)) * (H - T - B);
+  let g = '';
+  const ystep = o.ystep || ((ymax - ymin) > 0.5 ? 0.1 : (ymax - ymin) > 0.2 ? 0.05 : 0.02);
+  for (let y = Math.ceil(ymin / ystep - 1e-9) * ystep; y <= ymax + 1e-9; y += ystep)
+    g += `<line x1="${L}" x2="${W - R}" y1="${ys(y)}" y2="${ys(y)}" stroke="var(--line)"/><text x="${L - 6}" y="${ys(y) + 4}" font-size="12" fill="var(--ink3)" text-anchor="end">${(o.yfmt || (v => v.toFixed(2)))(y)}</text>`;
+  const xstep = o.xstep || (xmax > 40 ? 10 : xmax > 20 ? 5 : 2);
+  for (let x = Math.ceil(xmin / xstep) * xstep; x <= xmax; x += xstep)
+    g += `<text x="${xs(x)}" y="${H - 8}" font-size="12" fill="var(--ink3)" text-anchor="middle">${+x.toFixed(4)}</text>`;
+  if (o.xlabel) g += `<text x="${W - R}" y="${H - 0}" font-size="11" fill="var(--ink3)" text-anchor="end">${o.xlabel}</text>`;
+  return {g, xs, ys};
+}
+function hline(a, W, R, L, y, color, label, dash = '5 4') {
+  return `<line x1="${L}" x2="${W - R}" y1="${a.ys(y)}" y2="${a.ys(y)}" stroke="${color}" stroke-dasharray="${dash}"/><text x="${W - R - 2}" y="${a.ys(y) - 4}" font-size="12" fill="${color}" text-anchor="end">${label}</text>`;
+}
+function metricChart(task, pts, total, tgt, ref) {
+  const W = 520, H = 250, L = 44, R = 12, T = 12, B = 28;
+  const vals = pts.map(p => p.metric).concat([tgt]);
+  let ymin = Math.max(0, Math.floor((Math.min(...vals) - 0.04) * 20) / 20), ymax = Math.min(1, Math.ceil((Math.max(...vals) + 0.02) * 20) / 20);
+  if (ymax - ymin < 0.1) ymin = ymax - 0.1;
+  const a = axes(W, H, L, R, T, B, 1, Math.max(total, 2), ymin, ymax, {xlabel: '라운드'});
+  let g = a.g;
+  if (ref >= ymin) g += hline(a, W, R, L, ref, 'var(--ink3)', '기준 수준 ' + ref, '2 4');
+  g += hline(a, W, R, L, tgt, 'var(--red)', '목표 ' + tgt);
+  if (pts.length) {
+    g += `<path d="${pts.map((p, i) => (i ? 'L' : 'M') + a.xs(p.round).toFixed(1) + ' ' + a.ys(p.metric).toFixed(1)).join('')}" fill="none" stroke="var(--blue)" stroke-width="3"/>`;
+    const p = pts[pts.length - 1];
+    g += `<circle cx="${a.xs(p.round)}" cy="${a.ys(p.metric)}" r="5" fill="${p.metric >= tgt ? 'var(--green)' : 'var(--blue)'}"/><text x="${a.xs(p.round) - 8}" y="${a.ys(p.metric) - 9}" font-size="13" font-weight="700" fill="var(--head)" text-anchor="end">${p.metric.toFixed(3)}</text>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>`;
+}
+function lossChart(pts) {
+  const W = 520, H = 120, L = 44, R = 12, T = 8, B = 22;
+  if (!pts.length) return '';
+  const mx = Math.max(...pts.map(p => p.loss)), mn = Math.min(...pts.map(p => p.loss));
+  const a = axes(W, H, L, R, T, B, 1, Math.max(pts[pts.length - 1].round, 2), Math.max(0, mn * 0.9), mx * 1.05, {yfmt: v => v.toFixed(3), ystep: (mx - mn) / 2 || 0.1, xstep: pts.length > 30 ? 10 : 5});
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${a.g}<path d="${pts.map((p, i) => (i ? 'L' : 'M') + a.xs(p.round).toFixed(1) + ' ' + a.ys(p.loss).toFixed(1)).join('')}" fill="none" stroke="var(--amber)" stroke-width="2"/></svg>`;
+}
+
+/* ---------- 상태 ---------- */
+let polling = false;
+async function poll() {
+  if (polling) return; polling = true;
+  try { S = await api('/api/state'); render(); } catch (e) {} finally { polling = false; }
+}
+setInterval(poll, 600);
+
+function statusText() {
+  const s = S.stage || {};
+  const nm = NAMES[s.task] || '';
+  if (S.phase === 'running' || S.phase === 'stopping') {
+    const w = {prepare: '데이터를 만드는 중', federated: `연합학습 ${s.round}/${s.rounds} 라운드`, local: '비교군: 노드마다 혼자 학습하는 중', central: '비교군: 데이터를 모아 학습하는 중'}[s.stage] || '';
+    return [`${nm} — ${w}${S.phase === 'stopping' ? ' (중지하는 중)' : ''}`, s.stage === 'federated' ? 100 * s.round / s.rounds : 100, ''];
+  }
+  if (S.phase === 'done') return [`끝났다. ${S.elapsed.toFixed(0)}초 걸렸다. 아래 결과는 방금 이 설정으로 돌린 값이다.`, 100, 'done'];
+  if (S.phase === 'stopped') return ['중지했다. 끝까지 돌린 항목만 결과가 남는다.', 0, ''];
+  if (S.phase === 'error') return ['오류: ' + S.error, 0, 'err'];
+  return [S.saved ? '설정을 고르고 실행을 누르면 학습이 시작된다. 아래는 이전에 저장된 결과다(이번에 돌린 값이 아니다).' : '설정을 고르고 실행을 누르면 학습이 시작된다.', 0, ''];
+}
+
+function render() {
+  if (!S) return;
+  const busy = S.phase === 'running' || S.phase === 'stopping';
+  $('#go').disabled = busy; $('#stop').disabled = S.phase !== 'running';
+  ['t-f1', 't-invmse', 'base'].forEach(i => $('#' + i).disabled = busy);
+  document.querySelectorAll('.ctrl input').forEach(i => i.disabled = busy);
+  if (tab !== 'run') return;
+  const [txt, pct, cls] = statusText();
+  $('#status').className = 'status ' + cls;
+  $('#status').innerHTML = esc(txt) + (busy ? `<div class="bar"><i style="width:${pct}%"></i></div>` : '');
+  // 곡선
+  const show = ['f1', 'invmse'].filter(t => S.curves[t].length || (S.stage && S.stage.task === t && busy));
+  $('#curves').innerHTML = show.map(t => {
+    const tg = S.results[t] ? S.results[t].verdict : null;
+    const cfg = (S.results[t] && S.results[t].config) || null;
+    const total = (S.params && S.params[t] && S.params[t].rounds) || S.curves[t].length;
+    const T = {f1: [0.82, 0.42], invmse: [0.95, 0.825]}[t];
+    return `<div class="card"><h2>${NAMES[t]} <small>라운드마다 노드별 값의 중앙값</small></h2><div class="body">
+      ${metricChart(t, S.curves[t], total, T[0], T[1])}<div class="hint2">손실(학습이 실제로 줄어드는지)</div>${lossChart(S.curves[t])}</div></div>`;
+  }).join('');
+  // 결과
+  const r = S.results, keys = ['f1', 'invmse'].filter(t => r[t]);
+  $('#results').innerHTML = keys.length ? keys.map(t => resultCard(t, r[t])).join('') : (busy ? '' : '<div class="empty">아직 결과가 없다</div>');
+}
+
+function resultCard(t, d) {
+  const v = d.verdict, fed = d.federated;
+  const meths = METHODS.filter(m => d[m[0]]);
+  const mx = 1;
+  const rows = meths.map(([k, n, c]) => `<tr><td>${esc(n || RULE[t])}</td><td class="n"><b>${f(d[k].median)}</b></td><td class="n">${f(d[k].iqr)}</td><td class="n">${f(d[k].min)}</td>
+    <td style="width:34%"><span class="mb" style="width:${100 * Math.max(0, d[k].median) / mx}%;background:${c}"></span></td></tr>`).join('');
+  const nodes = d.node_ids.map((n, i) => `<tr><td>${esc(n)}${d.fd ? ' <span class="hint2">fd ' + d.fd[i].toFixed(4) + '</span>' : ''}</td><td class="n">${f(fed.values[i])}</td>
+    <td style="width:55%"><span class="mb" style="width:${100 * Math.max(0, fed.values[i])}%;background:${fed.values[i] >= v.target ? 'var(--green)' : 'var(--blue)'}"></span></td></tr>`).join('');
+  const gain = d.local ? fed.median - d.local.median : null, gapc = d.central ? fed.median - d.central.median : null;
+  let read = '';
+  if (gain != null) read = `연합학습은 로컬 단독보다 <b>${gain >= 0 ? '+' : ''}${f(gain)}</b>, 중앙집중보다 <b>${gapc >= 0 ? '+' : ''}${f(gapc)}</b> 이다. ` +
+    (gain > 0 && gapc > -0.03 ? '연합이 실제로 도움이 되고, 프라이버시를 지키고도 상한선에 가깝다.' : gain > 0 ? '연합은 도움이 되지만 상한선과 차이가 남는다.' : '이 설정에서는 연합이 로컬 단독보다 나은 점이 보이지 않는다.');
+  return `<div class="card" style="margin-bottom:14px"><h2>${NAMES[t]} ${d.config ? '' : ''}<small>${S.saved ? '저장된 결과' : '이번 실행'}</small></h2><div class="body">
+    <div class="cols2"><div>
+      <div class="big">${f(v.median)}<small>중앙값 · IQR ${f(v.iqr)} [${f(v.q1)}, ${f(v.q3)}]</small></div>
+      <p class="hint2">목표 <b>${v.target}</b> · 기준 수준 ${v.ref} → <span class="${v.ok ? 'ok' : 'no'}">${v.ok ? '충족' : '미달'}</span> (${v.ok ? '+' : ''}${(100 * (v.median / v.target - 1)).toFixed(1)}%)</p>
+      ${v.ok ? '' : '<div class="note red">이 설정에서는 목표에 못 미친다. 기본 설정에서만 달성되는 값이라는 뜻이다. 설정을 바꾸면 결과가 이렇게 달라진다.</div>'}
+      <h3>방법별 비교 <small style="font-weight:400;color:var(--ink3)">(노드 ${d.node_ids.length}개)</small></h3>
+      ${meths.length > 1 ? `<div class="tw"><table><thead><tr><th>방법</th><th class="n">중앙값</th><th class="n">IQR</th><th class="n">최소</th><th></th></tr></thead><tbody>${rows}</tbody></table></div><p class="hint2">${read}</p>` : '<p class="hint2">비교군을 끄고 돌렸다. "비교군도 같이 돌리기"를 켜고 다시 실행하면 비교가 나온다.</p>'}
+    </div><div>
+      <h3>노드별 (연합학습)</h3><div class="tw"><table><tbody>${nodes}</tbody></table></div>
+      <p class="hint2">Median (IQR) 은 이 노드별 값들의 중앙값과 사분위범위다.</p>
+      ${extra(t, d)}
+    </div></div>
+    <p class="hint2">모델 파라미터 ${d.n_params.toLocaleString()}개 · 업링크 누적 ${(d.uplink_bytes / 1e6).toFixed(1)} MB (노드가 서버로 올린 파라미터의 총합)</p></div></div>`;
+}
+
+function extra(t, d) {
+  if (t === 'f1' && d.score_hist) {
+    const h = d.score_hist, W = 440, H = 170, L = 40, R = 10, T = 8, B = 24;
+    const mx = Math.max(...h.pos, ...h.neg);
+    const a = axes(W, H, L, R, T, B, 0, 1, 0, mx, {yfmt: v => Math.round(v), ystep: Math.max(1, Math.round(mx / 3)), xstep: 0.2});
+    let g = a.g;
+    const bw = (W - L - R) / h.pos.length;
+    h.pos.forEach((v, i) => { g += `<rect x="${L + i * bw}" y="${a.ys(v)}" width="${bw * .46}" height="${a.ys(0) - a.ys(v)}" fill="var(--green)" opacity=".85"/>`; });
+    h.neg.forEach((v, i) => { g += `<rect x="${L + i * bw + bw * .5}" y="${a.ys(v)}" width="${bw * .46}" height="${a.ys(0) - a.ys(v)}" fill="var(--red)" opacity=".75"/>`; });
+    return `<h3>모델이 낸 점수의 분포</h3><svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>
+      <div class="legend"><span class="box" style="--c:var(--green)">실제로 엣지 처리 가능</span><span class="box" style="--c:var(--red)">실제로 불가능</span></div>
+      <p class="hint2">가로축은 "엣지에서 처리 가능"이라는 모델의 점수. 두 부류가 양 끝으로 갈라질수록 잘 맞춘다. 가운데 겹친 부분이 틀리는 요청이다.</p>`;
+  }
+  if (t === 'invmse' && d.example) {
+    const e = d.example, W = 440, H = 190, L = 36, R = 10, T = 8, B = 24;
+    const mx = Math.max(...e.true, ...e.model, ...e.ls) * 1.1;
+    const a = axes(W, H, L, R, T, B, 0, e.true.length - 1, 0, mx, {yfmt: v => v.toFixed(1), ystep: 0.5, xstep: 8, xlabel: '부반송파'});
+    const line = (arr, c, w, dash) => `<path d="${arr.map((v, i) => (i ? 'L' : 'M') + a.xs(i).toFixed(1) + ' ' + a.ys(v).toFixed(1)).join('')}" fill="none" stroke="${c}" stroke-width="${w}" ${dash ? 'stroke-dasharray="' + dash + '"' : ''}/>`;
+    let g = a.g + line(e.true, 'var(--ink)', 3) + line(e.ls, 'var(--ink3)', 2, '6 4') + line(e.model, 'var(--blue)', 2.5);
+    e.pilots.forEach(p => g += `<circle cx="${a.xs(p)}" cy="${a.ys(e.true[p])}" r="3.5" fill="var(--amber)"/>`);
+    return `<h3>채널 한 개를 직접 맞춘 예</h3><svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg>
+      <div class="legend"><span style="--c:var(--ink)">실제 채널 |H|</span><span style="--c:var(--blue)">연합학습 모델 (NMSE ${f(e.nmse_model, 3)})</span><span style="--c:var(--ink3)">LS+보간 (NMSE ${f(e.nmse_ls, 3)})</span></div>
+      <p class="hint2">${esc(e.node)} 의 평가 구간 한 심볼. 주황 점이 파일럿 위치(8개)다. 모델은 직전 심볼의 파일럿 관측만 보고 <b>다음 심볼</b>의 전 서브캐리어를 맞춘다. LS+보간은 현재 심볼의 파일럿을 직선으로 이어 그대로 다음 심볼의 추정으로 쓰는 방식이라, 주파수 선택성도 못 따라가고 한 심볼 사이의 변화도 반영하지 못한다.</p>`;
+  }
+  return '';
+}
+
+/* ---------- 설명 ---------- */
+async function loadExplain() {
+  if (!expl) { try { expl = await api('/api/explain'); } catch (e) { return; } }
+  const x = expl, tk = x.tasks;
+  const task = k => { const t = tk[k], tg = x.targets[k]; return `<div class="card"><h2>${esc(t.title)}</h2><div class="body">
+    <p><b>시나리오.</b> ${esc(t.scenario)}</p><p class="hint2">${esc(t.basis)}</p>
+    <div class="tw"><table><tbody>
+      <tr><td>예측 대상</td><td>${esc(t.target_var)}</td></tr>
+      <tr><td>모델</td><td class="mono">${esc(JSON.stringify(t.model.arch === 'auto' ? t.model.hidden : t.model.arch))} — ${esc(t.model.basis)}</td></tr>
+      <tr><td>연합학습</td><td>FedAvg ${t.train.rounds}라운드, 로컬 ${t.train.local_epochs}에폭, Adam lr ${t.train.lr}, 배치 ${t.train.batch}</td></tr>
+      <tr><td>학습 없는 비교군</td><td>${esc(t.baseline)}</td></tr>
+      <tr><td>목표</td><td>기준 수준 ${tg.ref} · <b>목표 ${tg.target}</b></td></tr></tbody></table></div></div></div>`; };
+  $('#p-explain').innerHTML = `<h3>알고리즘</h3><div class="tw"><table><tbody>${x.algorithm.map(a => `<tr><td style="white-space:nowrap"><b>${esc(a[0])}</b></td><td>${esc(a[1])}</td></tr>`).join('')}</tbody></table></div>
+    <h3>산식</h3>${Object.values(x.formulas).map(p => `<div class="formula"><b>${esc(p[0])}</b> = ${esc(p[1])}</div>`).join('')}
+    <div class="note"><b>Inverted MSE 해석.</b> ${esc(x.invmse_note)}</div>
+    <h3>두 항목</h3><div class="cols2">${task('f1')}${task('invmse')}</div>
+    <h3>알아둘 것</h3><div class="note red"><ul style="margin:0;padding-left:18px">${x.caveats.map(c => `<li>${esc(c)}</li>`).join('')}</ul></div>`;
+}
+
+/* ---------- 데이터 ---------- */
+async function loadData() {
+  const key = dsTask;
+  if (!dsCache[key]) { try { dsCache[key] = await api('/api/dataset?task=' + dsTask); } catch (e) { toast(e.message); return; } }
+  const d = dsCache[key];
+  let body = '';
+  if (d.task === 'f1') {
+    body = `<div class="note">합성 데이터다. 요청마다 8가지 특징으로 "엣지에서 마감 안에 끝낼 수 있는가"를 맞춘다. 라벨의 <b>${(100 * d.label_noise).toFixed(0)}%</b> 는 일부러 뒤집었다. 노드마다 연산력과 부하 분포가 달라서 non-IID 다.</div>
+      <div class="cols2"><div><h3>특징 요약 (전 노드 ${d.total.toLocaleString()}건)</h3><div class="tw"><table><thead><tr><th>특징</th><th class="n">평균</th><th class="n">표준편차</th><th class="n">최소</th><th class="n">최대</th></tr></thead><tbody>
+      ${d.summary.map(s => `<tr><td>${esc(s.name)}</td><td class="n">${f(s.mean, 2)}</td><td class="n">${f(s.std, 2)}</td><td class="n">${f(s.min, 2)}</td><td class="n">${f(s.max, 2)}</td></tr>`).join('')}</tbody></table></div></div>
+      <div><h3>노드별 (연합학습 참여자)</h3><div class="tw"><table><thead><tr><th>노드</th><th class="n">샘플</th><th class="n">연산력</th><th class="n">평균 부하</th><th class="n">처리 가능 비율</th></tr></thead><tbody>
+      ${d.nodes.map(n => `<tr><td>${esc(n.id)}</td><td class="n">${n.n}</td><td class="n">${f(n.cpu, 2)}</td><td class="n">${f(n.load, 2)}</td><td class="n">${f(100 * n.pos_rate, 1)}%</td></tr>`).join('')}</tbody></table></div>
+      <p class="hint2">노드마다 연산력과 부하가 다르고 처리 가능 비율도 다르다. 한 노드의 데이터만으로 배운 모델이 다른 노드에서 틀리는 이유다.</p></div></div>
+      <h3>샘플 8건 (EDGE-01)</h3><div class="tw"><table><thead><tr>${d.features.map(n => `<th class="n">${esc(n)}</th>`).join('')}<th class="n">라벨</th></tr></thead><tbody>
+      ${d.rows.map(r => `<tr>${r.x.map(v => `<td class="n">${f(v, 2)}</td>`).join('')}<td class="n"><b>${r.y}</b></td></tr>`).join('')}</tbody></table></div>
+      <p class="hint2">라벨 1 = 엣지에서 마감 안에 끝낼 수 있음, 0 = 클라우드로 보내야 함. 이 데이터를 한 곳으로 모으면 ${(d.bytes / 1e3).toFixed(0)} KB 다. 연합학습은 이걸 올리지 않고 파라미터만 올린다.</p>`;
+  } else {
+    const W = 520, H = 190, L = 40, R = 10, T = 8, B = 24;
+    const mx = Math.max(...d.series.flatMap(s => s.mag)) * 1.1;
+    const a = axes(W, H, L, R, T, B, 0, 159, 0, mx, {yfmt: v => v.toFixed(1), ystep: 0.5, xstep: 40, xlabel: '심볼'});
+    const cols = ['var(--blue)', 'var(--green)', 'var(--amber)'];
+    const sg = a.g + d.series.map((s, i) => `<path d="${s.mag.map((v, k) => (k ? 'L' : 'M') + a.xs(k).toFixed(1) + ' ' + a.ys(v).toFixed(1)).join('')}" fill="none" stroke="${cols[i]}" stroke-width="2"/>`).join('');
+    const b = axes(W, H, L, R, T, B, 0, d.n_sub - 1, 0, Math.max(...d.sample.true) * 1.1, {yfmt: v => v.toFixed(1), ystep: 0.5, xstep: 8, xlabel: '부반송파'});
+    let sg2 = b.g + `<path d="${d.sample.true.map((v, k) => (k ? 'L' : 'M') + b.xs(k).toFixed(1) + ' ' + b.ys(v).toFixed(1)).join('')}" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
+    d.pilots.forEach((p, i) => { sg2 += `<circle cx="${b.xs(p)}" cy="${b.ys(d.sample.obs[i])}" r="4" fill="var(--amber)"/>`; });
+    body = `<div class="note">합성 채널이다. 다중경로(탭 ${d.params.n_tap}개, 최대 지연 ${d.params.max_delay}샘플) + 도플러 시간 상관(AR(1)) + 잡음(SNR <b>${d.snr_db} dB</b>). 노드(기지국)마다 도플러가 달라서 non-IID 다.</div>
+      <div class="cols2"><div><h3>시간에 따른 채널 크기 (3개 노드, 한 부반송파)</h3><svg viewBox="0 0 ${W} ${H}" width="100%">${sg}</svg>
+        <div class="legend">${d.series.map((s, i) => `<span style="--c:${cols[i]}">${esc(s.id)} (도플러 ${s.fd.toFixed(4)})</span>`).join('')}</div>
+        <p class="hint2">도플러가 큰 노드는 채널이 빨리 변한다. 직전 심볼로 다음 심볼을 맞출 수 있는 이유는 이 시간 상관이 있기 때문이다.</p></div>
+      <div><h3>한 심볼의 주파수 응답과 파일럿 관측</h3><svg viewBox="0 0 ${W} ${H}" width="100%">${sg2}</svg>
+        <p class="hint2">검은 선이 실제 채널, 주황 점이 파일럿 ${d.pilots.length}개에서 잡음과 함께 관측한 값이다. 모델은 이 점들만 보고 32개 부반송파 전체를 맞춘다.</p></div></div>
+      <h3>노드별</h3><div class="tw"><table><thead><tr><th>노드</th><th class="n">도플러(정규화)</th><th class="n">샘플</th></tr></thead><tbody>${d.nodes.map(n => `<tr><td>${esc(n.id)}</td><td class="n">${n.fd.toFixed(4)}</td><td class="n">${n.n}</td></tr>`).join('')}</tbody></table></div>
+      <p class="hint2">입력은 직전 ${d.params.history}개 심볼의 파일럿 관측(실수·허수), 정답은 다음 심볼의 전 서브캐리어 복소 계수다. 지연이 ${d.params.n_sub / d.params.pilot_step} 샘플 이상이면 파일럿만으로 구분이 안 돼서(주파수 영역 앨리어싱) ${d.params.max_delay} 이하로 제한했다.</p>`;
+  }
+  $('#p-data').innerHTML = `<div class="chips"><button class="chip ${dsTask === 'f1' ? 'on' : ''}" data-d="f1">F1: 오프로딩 로그</button><button class="chip ${dsTask === 'invmse' ? 'on' : ''}" data-d="invmse">Inverted MSE: 채널</button></div>${body}`;
+  document.querySelectorAll('#p-data .chip').forEach(b => b.onclick = () => { dsTask = b.dataset.d; loadData(); });
+}
+
+
+/* ---------- 추론 결과 입력 → 평가 ---------- */
+const EVN = {f1: 'Median F1 Score', invmse: 'Median Inverted MSE'};
+const EVT = {f1: {target: 0.82, ref: 0.420, y7: 0.78}, invmse: {target: 0.95, ref: 0.825, y7: 0.94}};
+let fmts = null; const EV = {f1: null, invmse: null}, EVERR = {f1: null, invmse: null}, evTimer = {};
+const FMT_NAME = {counts: '오분류 개수', predictions: '샘플별 예측 결과', values: '이미 계산한 값', errors: '오차와 분산', nmse: '정규화 MSE'};
+
+function buildEval() {
+  ['f1', 'invmse'].forEach(m => {
+    const fs = fmts.formats[m], smp = fmts.samples.filter(x => x.metric === m);
+    $('#ev-' + m).innerHTML = `<h2>${EVN[m]} <small>${m === 'f1' ? '엣지 처리 가능 여부 분류의 추론 결과' : '채널 예측의 추론 결과'}</small></h2><div class="body">
+      <details class="fmt"><summary>받는 형식 (헤더 이름으로 알아본다)</summary>${fs.map(f => `<div><b>${esc(f.name)}</b> — ${esc(f.columns)}<code data-ex="${esc(f.example)}" data-m="${m}" title="누르면 입력칸에 넣는다">${esc(f.example)}</code></div>`).join('')}</details>
+      <textarea class="in" id="in-${m}" spellcheck="false" placeholder="추론 결과 CSV 를 붙여넣거나 파일을 올리거나 예시를 고르세요"></textarea>
+      <div class="bar2"><button class="btn" data-up="${m}">파일 올리기</button><input type="file" id="up-${m}" accept=".csv,.txt,.tsv" style="display:none">
+        <select id="smp-${m}"><option value="">예시 불러오기…</option>${smp.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select>
+        <button class="btn primary" data-go="${m}">평가</button><button class="btn" data-clr="${m}">지우기</button></div>
+      <div id="evo-${m}"></div></div>`;
+  });
+  document.querySelectorAll('[data-ex]').forEach(c => c.onclick = () => { $('#in-' + c.dataset.m).value = c.dataset.ex; evalMetric(c.dataset.m); });
+  document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => evalMetric(b.dataset.go));
+  document.querySelectorAll('[data-clr]').forEach(b => b.onclick = () => { $('#in-' + b.dataset.clr).value = ''; EV[b.dataset.clr] = null; EVERR[b.dataset.clr] = null; renderEval(); });
+  document.querySelectorAll('[data-up]').forEach(b => b.onclick = () => $('#up-' + b.dataset.up).click());
+  ['f1', 'invmse'].forEach(m => {
+    $('#in-' + m).oninput = () => { clearTimeout(evTimer[m]); evTimer[m] = setTimeout(() => evalMetric(m), 600); };
+    $('#up-' + m).onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { $('#in-' + m).value = r.result; evalMetric(m); }; r.readAsText(f); e.target.value = ''; };
+    $('#smp-' + m).onchange = async e => {
+      if (!e.target.value) return;
+      try { const r = await fetch('/api/sample?kind=' + e.target.value); if (!r.ok) throw new Error((await r.json()).error); $('#in-' + m).value = await r.text(); evalMetric(m); }
+      catch (x) { toast(x.message); }
+      e.target.value = '';
+    };
+  });
+  renderEval();
+}
+
+async function evalMetric(m) {
+  const text = $('#in-' + m).value;
+  if (!text.trim()) { EV[m] = null; EVERR[m] = null; renderEval(); return; }
+  try { EV[m] = await api('/api/eval', {metric: m, text}); EVERR[m] = null; }
+  catch (e) { EV[m] = null; EVERR[m] = e.message; }
+  renderEval();
+}
+
+function renderEval() {
+  const done = ['f1', 'invmse'].filter(m => EV[m]);
+  const ok = done.filter(m => EV[m].verdict.ok).length;
+  $('#evsum').className = 'status' + (done.length === 2 ? (ok === 2 ? ' done' : '') : '');
+  $('#evsum').innerHTML = done.length ? `입력한 ${done.length}개 항목 중 <b>${ok}개가 목표를 충족</b>한다.` + (done.length < 2 ? ' 나머지 항목도 넣으면 같이 판정한다.' : '')
+    : '개발이 끝난 모델이 낸 추론 결과를 아래 칸에 넣으면 노드별 지표를 구해서 중앙값·사분위범위를 내고 목표와 비교한다.';
+  ['f1', 'invmse'].forEach(m => {
+    const el = $('#evo-' + m); if (!el) return;
+    if (EVERR[m]) { el.innerHTML = `<div class="note red"><b>읽지 못했다.</b> ${esc(EVERR[m])}</div>`; return; }
+    if (!EV[m]) { el.innerHTML = '<div class="empty">결과를 넣으면 여기에 판정이 나온다</div>'; return; }
+    el.innerHTML = evalResult(m, EV[m]);
+    const dl = el.querySelector('[data-dl]'); if (dl) dl.onclick = () => downloadJson(m);
+  });
+}
+
+function downloadJson(m) {
+  const blob = new Blob([JSON.stringify(EV[m], null, 2)], {type: 'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'eval_' + m + '.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function evalResult(m, r) {
+  const v = r.verdict, s = r.summary;
+  const head = m === 'f1'
+    ? '<th>노드</th><th class="n">TP</th><th class="n">FP</th><th class="n">FN</th><th class="n">정밀도</th><th class="n">재현율</th><th class="n">F1</th><th></th>'
+    : '<th>노드</th><th class="n">MSE</th><th class="n">분산</th><th class="n">NMSE</th><th class="n">Inverted MSE</th><th></th>';
+  const row = n => {
+    const val = m === 'f1' ? n.f1 : n.inv_mse;
+    const bar = `<td style="width:26%"><span class="mb" style="width:${100 * Math.max(0, Math.min(1, val))}%;background:${val >= v.target ? 'var(--green)' : 'var(--blue)'}"></span></td>`;
+    if (m === 'f1') return `<tr><td>${esc(n.node)}</td>${'tp' in n ? `<td class="n">${n.tp}</td><td class="n">${n.fp}</td><td class="n">${n.fn}</td><td class="n">${f(n.precision)}</td><td class="n">${f(n.recall)}</td>` : '<td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td>'}<td class="n"><b>${f(val)}</b></td>${bar}</tr>`;
+    return `<tr><td>${esc(n.node)}</td><td class="n">${'mse' in n ? f(n.mse, 5) : '—'}</td><td class="n">${'variance' in n ? f(n.variance, 5) : '—'}</td><td class="n">${'nmse' in n ? f(n.nmse, 4) : '—'}</td><td class="n"><b>${f(val)}</b></td>${bar}</tr>`;
+  };
+  const pooled = r.pooled ? `<p class="hint2">참고: 전 노드를 합쳐서 낸 F1 은 ${f(r.pooled.f1)} 이다 (TP ${r.pooled.tp}, FP ${r.pooled.fp}, FN ${r.pooled.fn}, TN ${r.pooled.tn}). Median 은 노드별 값의 중앙값이라 이 값과 다를 수 있다.</p>` : '';
+  const warn = r.warnings.length ? `<div class="note">${r.warnings.map(esc).join('<br>')}</div>` : '';
+  return `<div class="verdict"><div class="big">${f(v.median)}<small>중앙값</small></div><span class="vtag ${v.ok ? 'ok' : 'no'}">${v.ok ? '충족' : '미달'} ${v.margin_pct >= 0 ? '+' : ''}${v.margin_pct.toFixed(1)}%</span></div>
+    <p class="hint2">사분위범위 <b>${f(s.iqr)}</b> [${f(s.q1)}, ${f(s.q3)}] · 범위 [${f(s.min)}, ${f(s.max)}] · 목표 <b>${v.target}</b> · 기준 수준 ${v.ref}</p>
+    <p class="hint2">입력 형식: <b>${esc(FMT_NAME[r.format] || r.format)}</b> · ${r.n_rows}행 · 노드 ${r.n_nodes}개</p>
+    ${warn}
+    <div class="tw"><table><thead><tr>${head}</tr></thead><tbody>${r.nodes.map(row).join('')}</tbody></table></div>${pooled}
+    ${r.formula.map(p => `<div class="formula"><b>${esc(p[0])}</b> = ${esc(p[1])}</div>`).join('')}
+    ${m === 'invmse' ? '<p class="hint2">Inverted MSE = 1 − MSE/Var(y). 분산으로 정규화하며 평균만 예측하는 모델은 0, 완벽한 모델은 1 이다.</p>' : ''}
+    <div class="bar2"><button class="btn" data-dl="1">결과 JSON 내려받기</button></div>`;
+}
+
+(async function init() {
+  const d = await api('/api/defaults');
+  defaults = d.params; limits = d.limits; params = JSON.parse(JSON.stringify(defaults));
+  bindCtrls(); poll();
+  fmts = await api('/api/formats'); buildEval();
+})().catch(e => document.body.insertAdjacentHTML('beforeend', '<div class="note red">불러오지 못했다: ' + esc(e.message) + '</div>'));
+</script>
+</body>
+</html>
